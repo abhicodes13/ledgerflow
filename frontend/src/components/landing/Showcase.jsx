@@ -63,7 +63,7 @@ function Frame({ title, children }) {
 /* ───────── Slide 1: AI assistant ───────── */
 
 const AI_TIMES = [2000, 3200, 5200];
-const AI_MESSAGE = "Add a client named Freepal Corp, billing@freepal.co";
+const AI_MESSAGE = "Add a client named Spears Corp, billing@spearscorp.co";
 
 function AiScene() {
   const step = useSequence(AI_TIMES);

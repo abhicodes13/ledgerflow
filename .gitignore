@@ -28,3 +28,11 @@ dist/
 
 .env
 backup_before_v2.sqlbackup_*.sql
+*.tfvars
+
+# Terraform & Secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.env

@@ -19,9 +19,9 @@ resource "aws_iam_role" "github_actions_role" {
         }
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
-          StringEquals = {
+          StringLike = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:abhicodes13/ledgerflow:ref:refs/heads/aws-enterprise-lab"
+            "token.actions.githubusercontent.com:sub" = "repo:abhicodes13/ledgerflow:*"
           }
         }
       }

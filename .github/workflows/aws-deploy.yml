@@ -1,0 +1,64 @@
+name: AWS Enterprise CI/CD (OIDC + ECR + ECS)
+
+on:
+  push:
+    branches:
+      - aws-enterprise-lab
+    paths:
+      - "backend/**"
+      - ".github/workflows/aws-deploy.yml"
+  workflow_dispatch: # Lets you also click "Run workflow" manually in GitHub UI
+
+permissions:
+  id-token: write # Required so GitHub can request an OIDC token from AWS
+  contents: read # Required so GitHub can checkout your repository code
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: ledger-backend
+  ECS_CLUSTER: ledger-cluster
+  ECS_SERVICE: ledger-backend-service
+
+jobs:
+  build-and-deploy:
+    name: Build Docker Image & Push to ECR
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Download your code onto GitHub's Ubuntu runner
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Authenticate with AWS via OIDC (Zero static access keys!)
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::118462783711:role/ledger-github-actions-oidc-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 3. Log Docker into your private AWS ECR registry
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # 4. Build the backend Docker image and push to ECR (tagged with Git SHA + latest)
+      - name: Build, tag, and push Docker image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          cd backend
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -t $ECR_REGISTRY/$ECR_REPOSITORY:latest .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+
+      # 5. Trigger ECS rolling deployment ONLY if the ECS service is currently running
+      - name: Update ECS Service (if active)
+        run: |
+          STATUS=$(aws ecs describe-services --cluster $ECS_CLUSTER --services $ECS_SERVICE --query "services[0].status" --output text 2>/dev/null || echo "NONE")
+          if [ "$STATUS" == "ACTIVE" ]; then
+            echo "ECS service is ACTIVE — triggering zero-downtime rolling update..."
+            aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE --force-new-deployment
+          else
+            echo "ECS service is currently destroyed (\$0/hr lab mode) — skipping ECS update. Image safely pushed to ECR!"
+          fi

@@ -1,0 +1,39 @@
+apiVersion: https://coreos.com
+kind: PrometheusRule
+metadata:
+  name: ledgerflow-backend-alerts
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: ledgerflow.backend.rules
+      rules:
+        # 1. Alert if zero healthy Pods are serving traffic
+        - alert: LedgerBackendDown
+          expr: kube_deployment_status_replicas_available{deployment="ledger-backend"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CRITICAL: LedgerFlow backend has 0 available replicas"
+            description: "All ledger-backend Pods are unavailable for >1 minute. Check kubectl logs and Neon Postgres connectivity."
+
+        # 2. Alert if a Pod is stuck in a crash/restart loop (CrashLoopBackOff)
+        - alert: LedgerBackendCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{pod=~"ledger-backend-.*"}[15m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WARNING: LedgerFlow backend Pod is restarting repeatedly"
+            description: "Pod {{ $labels.pod }} has restarted multiple times in the last 15 minutes. Inspect livenessProbe and recent commits."
+
+        # 3. Alert if container memory exceeds 85% of its 256Mi limit (prevents OOMKilled)
+        - alert: LedgerBackendHighMemory
+          expr: (container_memory_working_set_bytes{container="ledger-backend"} / 268435456) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WARNING: LedgerFlow backend memory usage > 85%"
+            description: "Container memory is approaching its 256Mi limit and risks OOMKilled termination."

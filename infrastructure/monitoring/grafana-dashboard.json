@@ -1,0 +1,45 @@
+{
+  "title": "LedgerFlow Backend - SRE Production Overview",
+  "uid": "ledgerflow-sre-overview",
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Available Backend Replicas",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "kube_deployment_status_replicas_available{deployment=\"ledger-backend\"}",
+          "legendFormat": "Healthy Pods"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Pod Crash / Restart Rate (15m)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(kube_pod_container_status_restarts_total{pod=~\"ledger-backend-.*\"}[15m])",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Container Memory Usage vs 256Mi Limit",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "targets": [
+        {
+          "expr": "container_memory_working_set_bytes{container=\"ledger-backend\"} / 1048576",
+          "legendFormat": "Memory Used (MB)"
+        }
+      ]
+    }
+  ]
+}

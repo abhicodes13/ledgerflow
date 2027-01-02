@@ -1,143 +1,112 @@
-# LedgerFlow | Multi-Tenant B2B SaaS Financial Core Engine
+# LedgerFlow | AI-Powered Multi-Tenant B2B SaaS & Cloud-Native Infrastructure
 
-A production-grade, highly resilient, secure multi-tenant financial ledger and analytics dashboard built to optimize corporate billing workflows. The application completely bypasses automated deployment black-boxes, running entirely on a custom-architected, decoupled **Amazon Web Services (AWS)** cloud-native ecosystem—engineered from the ground up for **exactly \$0.00 out of pocket**.
+An AI-powered, multi-tenant invoicing and financial operations SaaS built for freelancers and small businesses—featuring automated client billing, Stripe Connect payouts, Resend payment reminders, and a Gemini function-calling AI assistant.
 
-🚀 **Live Production URL:** [http://ledgerflow-portfolio-abhi-2026.s3-website-us-east-1.amazonaws.com](http://ledgerflow-portfolio-abhi-2026.s3-website-us-east-1.amazonaws.com)  
-📊 **Developer Sandbox Mode:** Click the emerald-gradient **"⚡ One-Click Recruiter Demo Login"** button on the login gate to instantly authenticate and test-drive a live sandboxed data view in less than a millisecond.
+LedgerFlow is engineered with a **Dual-Environment Architecture** to balance **live SaaS unit economics** with **enterprise cloud-native scalability**:
+
+1. **Live Production SaaS (`main` branch):** Deployed on **Cloudflare Pages/Workers + Railway + Neon Serverless PostgreSQL** (~\$5/mo operational overhead) serving [invoicesandmoney.com](https://invoicesandmoney.com).
+2. **Enterprise Cloud & GitOps Lab (`aws-enterprise-lab` branch):** Fully automated multi-AZ **AWS** infrastructure provisioned via **Terraform IaC**, containerized with **Docker (`linux/amd64`)**, deployed via **keyless GitHub Actions OIDC CI/CD**, orchestrated with **Kubernetes + ArgoCD GitOps**, and monitored with declarative **Prometheus & Grafana** rules.
 
 ---
 
-## 🏛️ System Architecture Topology
+## 🏛️ Dual-Environment System Architecture
 
-LedgerFlow splits its operational boundaries into a completely decoupled, high-performance distributed network topology to maximize horizontal scaling potential, ensure automated system deployment, and minimize resource cross-contamination.
+```mermaid
+flowchart TB
+    subgraph PROD["🚀 Live SaaS Production (main branch — ~$5/mo)"]
+        U1[Users & Businesses] -->|HTTPS| CF[Cloudflare Edge Frontend<br/>React + Vite]
+        CF -->|REST + JWT| RW[Railway Compute<br/>Node.js + Express]
+        RW -->|SSL/TLS| NEON1[(Neon Serverless Postgres<br/>Main Branch)]
+        RW --> EXT[Stripe Connect • Resend • Gemini AI]
+    end
 
-```text
-                     [ 🌐 PUBLIC INTERNET CLIENTS ]
-                                   │
-      ┌────────────────────────────┴────────────────────────────┐
-      ▼ (HTTP / Port 80)                                        ▼ (HTTPS / Port 443)
-┌───────────────────────────┐                             ┌───────────────────────────┐
-│     PRODUCTION APP UI     │                             │      CI/CD AUTOMATION     │
-│   Hosted on AWS S3 Bucket │                             │      GitHub Actions       │
-│ Static Web Hosting Engine │                             │    Cloud Worker Nodes     │
-└───────────────────────────┘                             └─────────────┬─────────────┘
-      │                                                                 │
-      │ (Fires RESTful Payloads via Stateless JWTs)                     │ (Runs `aws s3 sync`)
-      ▼                                                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────────────┐
-│ 💻 AMAZON EC2 VIRTUAL COMPUTE INSTANCE (Ubuntu Linux OS Kernel Core)                │
-│                                                                                     │
-│    API Entryway ──► [ 🛡️ In-Memory Redis Cache Firewall ] ──► (Throttles Requests)   │
-│   (Node/Express)          Tracks traffic volumes in RAM          Drops Floods (HTTP 429)│
-│    [Port 3000]                                                                      │
-│                                                                                     │
-│    Database Driver ──► [ 🎛️ PostgreSQL Connection Pool ] ──► (Resource Defense)   │
-│   (node-postgres)         Capped Constraints (max: 10)          Queues Excess Queries │
-└───────────────────────────────────┬─────────────────────────────────────────────────┘
-                                    │
-                                    │ (Forced SSL/TLS Cryptographic Transport Tunnel)
-                                    ▼
-                      ┌───────────────────────────┐
-                      │    MANAGED DATA CORE      │
-                      │   AWS RDS PostgreSQL DB   │
-                      │ Parameterized Schema Guard│
-                      └───────────────────────────┘
+    subgraph LAB["☁️ Enterprise Cloud & GitOps Architecture (aws-enterprise-lab)"]
+        DEV[Developer git push] -->|OIDC JWT - Zero Static Keys| GHA[GitHub Actions CI]
+        GHA -->|docker buildx linux/amd64| ECR[(Amazon ECR<br/>Commit SHA Tagged)]
+        TF[Terraform IaC<br/>S3 Remote State + Locking] -->|Provisions| AWS
+        subgraph AWS["AWS Multi-AZ VPC (us-east-1a / us-east-1b)"]
+            CF2[CloudFront CDN] -->|OAC Private Access| S3[(Private S3 Bucket)]
+            CF2 -->|/api/* HTTPS Routing| ALB[Application Load Balancer]
+            ALB -->|Security Group Chaining| ECS[ECS Fargate / Kubernetes Pods]
+        end
+        ARGO[ArgoCD GitOps Controller] -.->|Auto-Syncs K8s Manifests| ECS
+        PROM[Prometheus + Grafana] -.->|Scrapes /api/health & Metrics| ECS
+        ECS -->|SSL/TLS| NEON2[(Neon Postgres<br/>Isolated aws-lab Branch)]
+    end
 ```
+
+---
+
+## 🛠️ Technology Stack
+
+- **Application Layer:** React, Vite, Tailwind CSS, Node.js, Express, PostgreSQL (`node-postgres` connection pooling), Gemini AI (function calling), Stripe Connect, Resend
+- **Infrastructure as Code (IaC):** Terraform (Remote S3 Backend with native `.tflock` state locking, VPC, Multi-AZ Subnets, Chained Security Groups, ALB, ECS Fargate, S3 + CloudFront OAC)
+- **CI/CD & Zero-Trust Security:** GitHub Actions, AWS IAM OpenID Connect (OIDC) Federation (`sts:AssumeRoleWithWebIdentity` locked to immutable GitHub repository claims), Amazon ECR
+- **Orchestration, GitOps & Observability:** Docker (`node:20-alpine`), Kubernetes (`kind`), ArgoCD (`automated` sync + `selfHeal`), Prometheus (`PrometheusRule`), Grafana
 
 ---
 
 ## 🛡️ Core Engineering & Security Pillars
 
-### 1. Robust Multi-Tenant Boundary Isolation
+### 1. Multi-Tenant Row-Level Isolation
 
-To guarantee complete corporate data compliance across shared physical hard drives, LedgerFlow rejects generic client-side filtering arrays.
+- All database queries are strictly scoped at the PostgreSQL driver layer via parameterized SQL filters bound to cryptographically verified **JSON Web Token (JWT)** claims, preventing cross-tenant data access.
 
-- All database queries are explicitly isolated at the database engine layer via parameterized query filters matching cryptographically verified, stateless **JSON Web Token (JWT)** request header payloads.
-- Cross-tenant data leaks are mathematically impossible; if an account attempts to spoof invoice ID parameters, the backend drops the handshake before data serialization triggers.
+### 2. Zero-Trust Cloud & CI/CD Perimeter
 
-### 2. High-Velocity In-Memory Gateway Protection (Redis Cache Firewall)
+- **Keyless GitHub OIDC:** Eliminates long-lived `AWS_ACCESS_KEY_ID` secrets; GitHub Actions exchanges short-lived 15-minute tokens via AWS STS restricted strictly to this repository's immutable numeric ID.
+- **Private Edge & Chained Firewalls:** Frontend assets live in a 100% private S3 bucket accessible solely via **CloudFront Origin Access Control (OAC)**, while backend compute Security Groups accept traffic exclusively from the Application Load Balancer (`alb_sg` → `ecs_sg`).
+- **FinOps Discipline:** Enterprise AWS compute/ALB resources are provisioned on demand via Terraform and torn down cleanly after validation (`$0.00/hr` idle spend), while live user traffic runs on high-margin edge infrastructure.
 
-To defend the core computation engines from malicious denial-of-service script loops, the network infrastructure integrates a dedicated **Redis database instance running directly in system RAM**.
+### 3. Self-Healing Kubernetes & Declarative GitOps
 
-- Custom security middleware monitors client traffic speeds, instantly dropping brute-force registration floods via **HTTP 429 Too Many Requests** exceptions within micro-milliseconds before they can place computational strain on the primary database disk.
+- Kubernetes `Deployment` manifests enforce CPU/memory boundaries (`128Mi–256Mi`), `readinessProbe` traffic gating, and `livenessProbe` auto-restarts against `/api/health`.
+- **ArgoCD** continuously reconciles `infrastructure/k8s/` against cluster state (`selfHeal: true`, `prune: true`) to prevent configuration drift and enable instant rollbacks.
 
-### 3. Database Concurrency Control (Connection Pooling)
+---
 
-The backend connection utility utilizes a strict database client limit (`max: 10`) alongside precise timeouts inside `db.js`.
+## 📂 Repository Structure
 
-- This connection pooling gate mathematically protects the managed database cluster from connection exhaustion, memory starvation, and process gridlocks under massive, concurrent active traffic spikes.
-
-### 4. Encrypted Database Transport Layout
-
-The platform utilizes a managed **AWS RDS PostgreSQL** data instance.
-
-- All database network traffic traveling across data center zones is protected via a forced **SSL cryptographic connection handshake wrapper** (`ssl: { rejectUnauthorized: false }`).
-- This prevents any clear-text packet sniffing or man-in-the-middle attacks at the system infrastructure tier.
-
-### 5. Zero-Trust Access Token & Key Perimeter Controls
-
-- All secret runtime parameters (`JWT_SECRET`, database targets, Redis bindings) are completely decoupled from code tracking histories using environment isolation files (`.env`).
-- The system enforces strict wildcard rules inside the project perimeter guard (`.gitignore`), preventing cryptographic shell private key access credentials (`*.pem`) and node configurations from ever bleeding onto public version control systems.
+```text
+├── frontend/                     # React + Vite multi-tenant SaaS dashboard
+├── backend/                      # Node.js + Express REST API, AI tools & Dockerfile
+├── .github/workflows/
+│   └── aws-deploy.yml            # Keyless OIDC CI/CD pipeline -> AWS ECR & ECS
+└── infrastructure/
+    ├── terraform/                # Multi-AZ VPC, ALB, ECS, CloudFront OAC & OIDC IAM
+    ├── k8s/                      # Kubernetes Deployment & ClusterIP Service manifests
+    ├── monitoring/               # Declarative PrometheusRule alerts & Grafana JSON
+    └── argocd-app.yaml           # Declarative ArgoCD GitOps Application spec
+```
 
 ---
 
 ## 💾 Relational Database Schema Topology
 
-The database runtime ledger models relational mapping arrays to handle high-integrity business billing states without data anomalies.
+### 👤 Tenant Profiles (`users`)
 
-### 👤 Tenant Profiles Metadata (`users`)
+| Column Name     | Data Type      | Constraints        | Architectural Intent                        |
+| :-------------- | :------------- | :----------------- | :------------------------------------------ |
+| `id`            | `SERIAL`       | `PRIMARY KEY`      | Unique global tenant record identity marker |
+| `username`      | `VARCHAR(255)` | `UNIQUE, NOT NULL` | Account administrative lookup field         |
+| `password_hash` | `VARCHAR(255)` | `NOT NULL`         | Cryptographically hashed profile password   |
 
-| Column Name     | Data Type    | Constraints      | Architectural Intent                                  |
-| :-------------- | :----------- | :--------------- | :---------------------------------------------------- |
-| `id`            | SERIAL       | PRIMARY KEY      | Unique global tenant record identity marker.          |
-| `username`      | VARCHAR(255) | UNIQUE, NOT NULL | Account administrative lookup field name string.      |
-| `password_hash` | VARCHAR(255) | NOT NULL         | Cryptographically hashed profile password text block. |
+### 📁 Client Directory (`clients`)
 
-### 📁 Client Rosters Directory (`clients`)
-
-| Column Name | Data Type    | Constraints             | Architectural Intent                                        |
-| :---------- | :----------- | :---------------------- | :---------------------------------------------------------- |
-| `id`        | SERIAL       | PRIMARY KEY             | Unique reference pointer for account billing logs.          |
-| `user_id`   | INT          | FOREIGN KEY ➔ users(id) | Establishes explicit row-level multi-tenant boundary walls. |
-| `name`      | VARCHAR(255) | NOT NULL                | Target enterprise organization profile name string.         |
-| `email`     | VARCHAR(255) | NOT NULL                | Validated invoicing email communication pipeline link.      |
+| Column Name | Data Type      | Constraints               | Architectural Intent                           |
+| :---------- | :------------- | :------------------------ | :--------------------------------------------- |
+| `id`        | `SERIAL`       | `PRIMARY KEY`             | Unique client billing reference pointer        |
+| `user_id`   | `INT`          | `FOREIGN KEY ➔ users(id)` | Explicit row-level multi-tenant boundary wall  |
+| `name`      | `VARCHAR(255)` | `NOT NULL`                | Client organization name                       |
+| `email`     | `VARCHAR(255)` | `NOT NULL`                | Validated invoicing & reminder recipient email |
 
 ### 📄 Invoices Ledger (`invoices`)
 
-| Column Name  | Data Type      | Constraints               | Architectural Intent                                                 |
-| :----------- | :------------- | :------------------------ | :------------------------------------------------------------------- |
-| `id`         | SERIAL         | PRIMARY KEY               | Unique structural tracking code identity tracker.                    |
-| `user_id`    | INT            | FOREIGN KEY ➔ users(id)   | Multi-tenant fence bounding data to specific owners.                 |
-| `client_id`  | INT            | FOREIGN KEY ➔ clients(id) | Relational lookup anchor identifying target entity profiles.         |
-| `amount`     | NUMERIC(12, 2) | NOT NULL                  | Precision calculation decimal field tracking balances.               |
-| `status`     | VARCHAR(50)    | DEFAULT 'Unsettled'       | Operational lifecycle tracking engine variable loop.                 |
-| `created_at` | TIMESTAMP      | DEFAULT NOW()             | Chronological sorting timeline field for dashboard chart processing. |
-
----
-
-## 🛠️ Systems Lifecycle & Operations
-
-### Autonomous Production Deployment Pipeline (CI/CD)
-
-The client interface deployment is completely automated via a secure **GitHub Actions workflow pipeline** (`.github/workflows/deploy.yml`).
-
-- The exact second a code change is pushed to the repository branch, autonomous virtual cloud nodes provision a clean Ubuntu framework, checkout the codebase, verify dependencies, and compile an optimized static React production build using Vite.
-- The compiled assets are then instantly synchronized live to the target **AWS S3 static web hosting bucket** utilizing automated **AWS CLI configuration tokens**, enforcing zero-manual-intervention code shipping patterns.
-
-### Persistent Process Lifecycle Operations
-
-The Node.js Express server runtime is encapsulated within a **PM2 Process Manager** thread loop. This configuration forces an automated application hot-reload if the process experiences memory starvation leaks or unexpected codebase loop exceptions, achieving maximum uptime in production:
-
-```bash
-# Force-sync server environment files and boot the background daemon engine
-pm2 start server.js --name "ledgerflow-api" --update-env
-```
-
----
-
-## 📈 Future System Roadmap
-
-Planned core structural optimizations scheduled for upcoming developmental cycles:
-
-1. **Infrastructure as Code (IaC):** Script the entire decoupled AWS network, S3 storage assets, EC2 compute targets, and RDS instances into a single configuration sheet using **Terraform** to enable one-click global environment replication.
-2. **Compound Database B-Tree Indexing:** Implement compound indexes on `invoices (user_id, created_at)` to optimize multi-tenant chronological query lookups from linear scans to constant time complexity.
+| Column Name  | Data Type        | Constraints                 | Architectural Intent                                         |
+| :----------- | :--------------- | :-------------------------- | :----------------------------------------------------------- |
+| `id`         | `SERIAL`         | `PRIMARY KEY`               | Unique invoice tracking identifier                           |
+| `user_id`    | `INT`            | `FOREIGN KEY ➔ users(id)`   | Multi-tenant fence bounding records to owners                |
+| `client_id`  | `INT`            | `FOREIGN KEY ➔ clients(id)` | Relational lookup anchor to client profile                   |
+| `amount`     | `NUMERIC(12, 2)` | `NOT NULL`                  | Precision decimal field tracking invoice balances            |
+| `status`     | `VARCHAR(50)`    | `DEFAULT 'Unsettled'`       | Operational lifecycle state (`Unsettled`, `Paid`, `Overdue`) |
+| `created_at` | `TIMESTAMP`      | `DEFAULT NOW()`             | Chronological index field for cash-flow analytics            |
